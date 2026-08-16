@@ -1,0 +1,10 @@
+.git
+.gitignore
+.gitattributes
+README.md
+Dockerfile
+.dockerignore
+tuili
+tuili.exe
+*.out
+*.test
