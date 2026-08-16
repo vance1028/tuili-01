@@ -1,6 +1,11 @@
 // Package window cuts the service's day into the windows it bills by.
 //
-// A window is a half open span of instants.
+// A window is a half open span of instants. The instants it is compared against
+// mostly arrive as text and are parsed with whatever offset the client wrote, so
+// the value that comes back carries a zone of its own making. Two such values can
+// stand for the very same instant and still not be the same struct, which is why
+// everything here compares instants with Equal, Before and After and never with
+// == or !=.
 package window
 
 import (
@@ -44,22 +49,27 @@ func (w Window) Hour() int {
 // Contains reports whether an instant falls inside the window.
 //
 // The window is half open, so the instant that opens it counts and the one that
-// closes it does not.
+// closes it does not. The opening instant is matched with Equal: a timestamp
+// parsed out of a client's text stands for the same instant as the constructed
+// boundary without being the same struct.
 func (w Window) Contains(t time.Time) bool {
-	if t == w.Start {
+	if t.Equal(w.Start) {
 		return true
 	}
 	return t.After(w.Start) && t.Before(w.End)
 }
 
 // Same reports whether two windows cover the same span.
+//
+// Compared with Equal for the same reason Contains uses it: a window rebuilt from
+// parsed text has to count as the same window as one built here.
 func (w Window) Same(other Window) bool {
-	return w.Start == other.Start && w.End == other.End
+	return w.Start.Equal(other.Start) && w.End.Equal(other.End)
 }
 
 // OpensAt reports whether the window opens on an instant.
 func (w Window) OpensAt(t time.Time) bool {
-	return w.Start == t
+	return w.Start.Equal(t)
 }
 
 // Before reports whether the window closes at or before an instant.
@@ -94,6 +104,9 @@ func IndexOf(windows []Window, t time.Time) int {
 
 // Find returns the window of a series that opens on an instant, or -1 when none
 // does.
+//
+// This is what lets a caller name a window by its opening timestamp, whatever
+// offset that timestamp was written with.
 func Find(windows []Window, start time.Time) int {
 	for i, w := range windows {
 		if w.OpensAt(start) {
@@ -152,6 +165,9 @@ func (b Bucket) TotalTokens() int {
 }
 
 // Bucketise sorts requests into the windows of a series.
+//
+// Every request that falls in a window is counted, including one stamped exactly
+// on the instant a window opens.
 func Bucketise(windows []Window, requests []model.Request) []Bucket {
 	buckets := make([]Bucket, 0, len(windows))
 	for _, w := range windows {
