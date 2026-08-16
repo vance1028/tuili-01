@@ -44,9 +44,11 @@ func (w Window) Hour() int {
 // Contains reports whether an instant falls inside the window.
 //
 // The window is half open, so the instant that opens it counts and the one that
-// closes it does not.
+// closes it does not. The instant may have been parsed off a client's text and
+// so carry a zone of its own making; it is compared by the instant it stands
+// for, not by the struct it is.
 func (w Window) Contains(t time.Time) bool {
-	if t == w.Start {
+	if t.Equal(w.Start) {
 		return true
 	}
 	return t.After(w.Start) && t.Before(w.End)
@@ -54,12 +56,12 @@ func (w Window) Contains(t time.Time) bool {
 
 // Same reports whether two windows cover the same span.
 func (w Window) Same(other Window) bool {
-	return w.Start == other.Start && w.End == other.End
+	return w.Start.Equal(other.Start) && w.End.Equal(other.End)
 }
 
 // OpensAt reports whether the window opens on an instant.
 func (w Window) OpensAt(t time.Time) bool {
-	return w.Start == t
+	return w.Start.Equal(t)
 }
 
 // Before reports whether the window closes at or before an instant.
